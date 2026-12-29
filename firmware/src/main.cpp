@@ -39,6 +39,7 @@
 #include "AvatarStore.h"
 #include "NetLink.h"
 #include "RelayVoice.h"
+#include "ToiCameraHost.h"
 #include "UsbSerialProtocol.h"
 #include "Utf8Utils.h"
 #include "fonts/PtBrDejaVu12.h"
@@ -630,6 +631,9 @@ void beginDevice() {
   cfg.internal_spk = true;
   cfg.internal_rtc = true;
   cfg.clear_display = true;
+#if STACKCHAN_DEVICE_STOPWATCH
+  cfg.output_power = true;  // Grove 5 V for the CamS3
+#endif
 #if STACKCHAN_HAS_ATOMIC_ECHO_BASE
   cfg.external_speaker.atomic_echo = true;
 #endif
@@ -2946,6 +2950,12 @@ void updateIdleScreenOff(unsigned long now) {
     lastUserActivityMs = now;
     return;
   }
+#if STACKCHAN_DEVICE_STOPWATCH
+  if (ToiCameraHost::active()) {
+    lastUserActivityMs = now;
+    return;
+  }
+#endif
   if (userInputThisFrame()) {
     lastUserActivityMs = now;
   }
@@ -3023,6 +3033,11 @@ void setDisplayOn(bool on) {
     return;
   }
   displayOn = on;
+#if STACKCHAN_DEVICE_STOPWATCH
+  if (!on && ToiCameraHost::active()) {
+    ToiCameraHost::close();
+  }
+#endif
   faceController.setEnabled(on && !infoScreenVisible);
 #if STACKCHAN_GURUGURU_FACE_ENABLED
   updateGuruguruFaceAvailability(millis());
@@ -5348,6 +5363,7 @@ enum class SettingsItem : uint8_t {
 #if STEP_COUNTER_ENABLED
   Steps,
 #endif
+  Camera,
   Count
 };
 
@@ -5357,8 +5373,8 @@ static bool settingsCanvasReady = false;
 static uint32_t abChordStartMs = 0;
 static bool abChordLatched = false;
 
-static constexpr int32_t kMenuRowH = 34;
-static constexpr int32_t kMenuListTop = 88;
+static constexpr int32_t kMenuRowH = 32;
+static constexpr int32_t kMenuListTop = 70;
 static constexpr int32_t kMenuRowMaxW = 340;
 static constexpr int32_t kMenuFooterY = 402;
 
@@ -5412,6 +5428,7 @@ static String settingsItemLabel(SettingsItem item) {
 #if STEP_COUNTER_ENABLED
     case SettingsItem::Steps: return "Passos";
 #endif
+    case SettingsItem::Camera: return "Câmera";
     default: return "";
   }
 }
@@ -5446,6 +5463,8 @@ static String settingsItemValue(SettingsItem item) {
                  ? String(stepCounterController.todaySteps())
                  : String("--");
 #endif
+    case SettingsItem::Camera:
+      return "abrir";
     default:
       return "";
   }
@@ -5497,6 +5516,9 @@ static void activateSettingsItem(SettingsItem item) {
     case SettingsItem::Steps:
       break;
 #endif
+    case SettingsItem::Camera:
+      ToiCameraHost::open();
+      break;
     default:
       break;
   }
@@ -10331,6 +10353,13 @@ void updateTouch(unsigned long now) {
     return;
   }
 
+#if STACKCHAN_DEVICE_STOPWATCH
+  if (ToiCameraHost::active()) {
+    ToiCameraHost::handleTouch();
+    return;
+  }
+#endif
+
   if (updateOverlayButtonTouch(now, touch)) {
     return;
   }
@@ -10448,6 +10477,12 @@ void updateButtons(unsigned long now) {
     lastUserActivityMs = millis();
     // A+B after a wake should still be able to open Ajustes.
     (void)handleStopwatchSettingsKeys(now);
+    return;
+  }
+  if (ToiCameraHost::active()) {
+    if (ToiCameraHost::handleButtons(now)) {
+      lastUserActivityMs = millis();
+    }
     return;
   }
   if (handleStopwatchSettingsKeys(now)) {
@@ -11032,7 +11067,11 @@ void loop() {
   updateUsbSerial(now);
   updateUsbSerialDeferredIdle(now);
 #if STACKCHAN_DEVICE_STOPWATCH
-  RelayVoice::update(now);
+  if (ToiCameraHost::active()) {
+    ToiCameraHost::update(now);
+  } else {
+    RelayVoice::update(now);
+  }
 #else
   updateNetLink(now);
 #endif
@@ -11180,7 +11219,7 @@ void loop() {
 #if FACE_DIAG_LOG_ENABLED
   logFaceDiagStep("deferred/affection", stepStartedAt);
 #endif
-  if (displayOn) {
+  if (displayOn && !ToiCameraHost::active()) {
     const bool speaking = currentState == ChanState::Speaking || audioController.state() == ChanState::Speaking;
     bool guruguruDizzyAnimating = false;
 #if STACKCHAN_GURUGURU_FACE_ENABLED

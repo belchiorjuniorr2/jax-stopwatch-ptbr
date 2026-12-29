@@ -27,6 +27,13 @@
 // Token compartilhado — igual ao DEVICE_TOKEN do relay (gere com: openssl rand -hex 24)
 #define DEVICE_TOKEN   "troque-por-um-token-aleatorio"
 
+// --- Câmera ToiCamera (Unit CamS3) ------------------------------------
+// Worker já publicado. Sem barra no final. O relógio envia X-Lang: pt.
+#define TOICAMERA_WORKER_URL    "https://toicamera.belchiorjuniorrr.workers.dev"
+// Token do Worker da câmera. É outro valor: não use o DEVICE_TOKEN do relay,
+// a menos que os dois servidores tenham sido configurados com o mesmo segredo.
+#define TOICAMERA_DEVICE_TOKEN  "troque-pelo-token-do-worker-da-camera"
+
 // 0 = valida o certificado HTTPS (recomendado). 1 = não valida (só para teste).
 #define RELAY_TLS_INSECURE 0
 

@@ -134,6 +134,20 @@ O prompt padrão do caminho A pede respostas curtas em pt-BR, 1 a 3 frases, sem 
 
 Regra gravada na instrução da rotina: dá para **consultar e preparar** o que você pediu por voz, mas **não executa** do relógio ações irreversíveis ou que saiam no seu nome — enviar e-mail ou mensagem, postar, comprar, pagar, reservar, apagar, compartilhar ou aceitar termos. Nesses casos ela deixa o rascunho ou a opção pronta para você aprovar no app do Grok Bot. Também não pede senha, chave ou código, e não coloca segredo na resposta falada.
 
+## Câmera (Unit CamS3)
+
+O relógio continua sendo o Jax em português e também tira foto com a **M5Stack Unit CamS3-5MP** já gravada com o firmware CamS3 do ToiCamera.
+
+1. Ligue a CamS3 no **Grove** da tampa (5 V). O LED da câmera deve acender.
+2. Abra **Ajustes** (A+B, ou segure a faixa do relógio) → **Câmera** → **B** para escolher.
+3. Na primeira vez o relógio cria a rede `ToiCamera` (`192.168.4.1`) e pareia a câmera sozinho. Se o visor não aparecer, **segure o botão azul**. Se o LED ficar aceso, tire e recoloque o Grove.
+4. No visor, o botão **amarelo** tira a foto. A descrição em português aparece na tela. O Worker da câmera não gera voz; o texto fica na tela.
+5. **Azul** volta ao visor e, de novo, sai da câmera para o Jax. **A+B** também sai da câmera.
+
+Enquanto o visor está aberto, a voz do Jax fica pausada. A foto vai para o Worker em `TOICAMERA_WORKER_URL`, com `TOICAMERA_DEVICE_TOKEN` e idioma `pt`. Esses dois valores ficam em `firmware/src/config_relay.h`, junto com o Wi-Fi. O token da câmera é o do Worker ToiCamera, não a chave da OpenRouter.
+
+Para parear de novo: abra a câmera e segure o azul.
+
 ## Ajustes
 
 Abrir: **A+B**, ou segurar a faixa do relógio no topo. Fechar: clique curto no **A**, ou voltar para a tela inicial. Páginas no círculo (toque em `<` `>` ou deslize para os lados), nesta ordem:
@@ -145,6 +159,7 @@ Abrir: **A+B**, ou segurar a faixa do relógio no topo. Fechar: clique curto no 
 5. **Energia** — temperatura do chip/PMIC, bateria, se está carregando; **Vibração** (desligada por padrão); modo **Eco**.
 6. **Passos** — passos de hoje, histórico de até 30 dias, virada do dia às **04:00**. Contagem pelo IMU, com a escala deste aparelho (17/10).
 7. **Encontros** (StreetPass por BLE) — liga/desliga, perfil (nome padrão `StopWatch`, mensagem padrão `Ola`, nome BLE `StopWatch StreetPass`), até 30 encontros guardados. O rádio é pausado durante a gravação e o TLS do relay, e volta depois. Com a tela apagada o StreetPass pode continuar num modo mais econômico.
+8. **Câmera** — abre o visor da Unit CamS3. Veja a seção Câmera.
 
 Brilho, volume, vibração e eco são salvos na memória NVS do relógio (`Preferences`).
 
@@ -251,6 +266,7 @@ Nada disto deve ir para chat, README, PDF ou exportação: senhas de Wi-Fi, `DEV
 | --- | --- |
 | Redes Wi-Fi e token do relógio | `firmware/src/config_relay.h` (gitignore; não commitar) |
 | URL pública do relay | `RELAY_URL` no mesmo arquivo (esta instalação: `https://m5-voz-relay.vercel.app/api/voz`) |
+| Worker e token da câmera | `TOICAMERA_WORKER_URL` e `TOICAMERA_DEVICE_TOKEN` no mesmo `config_relay.h` |
 | Chaves dos provedores, KV, webhook da rotina | Variáveis de ambiente da Vercel (modelo em `relay/.env.example`) |
 
 O modelo seguro para uma instalação nova é `firmware/src/config_relay.example.h`.
