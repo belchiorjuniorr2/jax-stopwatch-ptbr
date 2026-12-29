@@ -50,7 +50,8 @@ Layout pensado para o círculo de 466×466:
 - **Rodapé:** nome do agente (`ChatGPT` ou `Grok Bot`), ícone de ligação e bateria com porcentagem. Se houver mais de um avatar, aparecem pontinhos acima dessa faixa.
 - **Toque na tela inicial:**
   - um toque no rosto: risadinha; três toques seguidos: gargalhada;
-  - deslizar para os lados: troca o avatar (quando há mais de um);
+  - deslizar para os lados: troca o avatar quando há mais de um; se só existe o rosto padrão, o mesmo deslize abre a **câmera**;
+  - com mais de um avatar, o deslize que **começa na borda** esquerda ou direita abre a câmera, e o deslize no meio continua trocando o avatar;
   - segurar a **faixa do relógio** no topo (cerca de 800 ms, sem arrastar): abre os **Ajustes**.
 
 Animações de inclinar a cabeça, tontura, sacudir e carinho contínuo estão **desligadas** neste build (`STACKCHAN_MAC_BRIDGE_HOME`). O medidor de afeição também está desligado no StopWatch.
@@ -68,7 +69,7 @@ O limiar de “segurar” nos botões A e B é **350 ms**. Segurar A e B juntos 
 | Clique curto em **A** | Só tenta repetir a última resposta se o PCM ainda estiver na memória. Depois do TTS em streaming o áudio é liberado, então **em geral não há replay** |
 | **A+B** segurados juntos | Abre os Ajustes; não começa gravação e não reinicia |
 | Clique curto em **A** com os Ajustes abertos | Fecha os Ajustes |
-| Botão de **energia** (topo) | Liga ou apaga a tela. Com a tela apagada, um clique no **B** também acorda. O A não acorda a tela neste aparelho |
+| Botão de **energia** (topo) | Liga ou apaga a tela. Com a tela apagada, um clique no **B** também acorda. O A não acorda a tela neste aparelho. Não segure este botão para a câmera: no StopWatch o toque longo da energia é do PMIC |
 | Ajustes → Tela → **Desligar** | Apaga a tela (mesmo efeito do botão de energia) |
 
 Depois de 1 minuto sem uso a tela apaga (mesmo caminho do botão de energia). Em Ajustes → Tela dá para escolher 30 s, 1 min, 2 min ou nunca (padrão 1 min, gravado no NVS). Não apaga durante Escutando / Pensando / Respondendo nem enquanto um job do Grok Bot está pendente.
@@ -134,6 +135,21 @@ O prompt padrão do caminho A pede respostas curtas em pt-BR, 1 a 3 frases, sem 
 
 Regra gravada na instrução da rotina: dá para **consultar e preparar** o que você pediu por voz, mas **não executa** do relógio ações irreversíveis ou que saiam no seu nome — enviar e-mail ou mensagem, postar, comprar, pagar, reservar, apagar, compartilhar ou aceitar termos. Nesses casos ela deixa o rascunho ou a opção pronta para você aprovar no app do Grok Bot. Também não pede senha, chave ou código, e não coloca segredo na resposta falada.
 
+## Câmera (Unit CamS3)
+
+O relógio continua sendo o Jax em português e também tira foto com a **M5Stack Unit CamS3-5MP** já gravada com o firmware CamS3 do ToiCamera.
+
+1. Ligue a CamS3 no **Grove** da tampa (5 V). O LED da câmera deve acender.
+2. Na primeira vez, abra **Ajustes** → **Câmera** → **B**. O relógio cria a rede `ToiCamera` (`192.168.4.1`) e pareia a câmera. Se o visor não aparecer, **segure o botão azul**. Se o LED ficar aceso, tire e recoloque o Grove.
+3. Depois de pareada, na tela inicial do Jax **deslize para o lado**. Com um só avatar, qualquer deslize horizontal abre a câmera. Com mais de um avatar, o deslize no meio da tela troca o rosto; para a câmera, comece o deslize na borda esquerda ou direita.
+4. A página mostra `Conectando câmera` e o visor ao vivo. Se a câmera não aparecer em cerca de 15 s, mostra `Câmera não encontrada`.
+5. Toque no botão redondo **Foto**, ou aperte o **amarelo**. A tela mostra `Tirando foto` e `Pensando`, depois a descrição. Texto longo rola com o dedo. O relay do Jax não recebe imagem, então a resposta fica na tela.
+6. **Deslize de novo** para voltar ao Jax. A voz volta nesse momento. **Azul** no resultado volta ao visor; no visor, sai para o Jax. **A+B** também sai.
+
+Enquanto a página da câmera está aberta, a voz do Jax fica pausada e o SoftAP da câmera fica ligado. Ao sair, o SoftAP desliga. O Wi-Fi continua com modem sleep ligado, porque o Bluetooth do Jax permanece ativo; sem isso o ESP32-S3 reinicia. A foto vai para o Worker em `TOICAMERA_WORKER_URL`, com `TOICAMERA_DEVICE_TOKEN` e idioma `pt`. Esses dois valores ficam em `firmware/src/config_relay.h`, junto com o Wi-Fi. O token da câmera é o do Worker ToiCamera, não a chave da OpenRouter.
+
+Para parear de novo: **Ajustes** → **Câmera** e segure o azul.
+
 ## Ajustes
 
 Abrir: **A+B**, ou segurar a faixa do relógio no topo. Fechar: clique curto no **A**, ou voltar para a tela inicial. Páginas no círculo (toque em `<` `>` ou deslize para os lados), nesta ordem:
@@ -145,6 +161,7 @@ Abrir: **A+B**, ou segurar a faixa do relógio no topo. Fechar: clique curto no 
 5. **Energia** — temperatura do chip/PMIC, bateria, se está carregando; **Vibração** (desligada por padrão); modo **Eco**.
 6. **Passos** — passos de hoje, histórico de até 30 dias, virada do dia às **04:00**. Contagem pelo IMU, com a escala deste aparelho (17/10).
 7. **Encontros** (StreetPass por BLE) — liga/desliga, perfil (nome padrão `StopWatch`, mensagem padrão `Ola`, nome BLE `StopWatch StreetPass`), até 30 encontros guardados. O rádio é pausado durante a gravação e o TLS do relay, e volta depois. Com a tela apagada o StreetPass pode continuar num modo mais econômico.
+8. **Câmera** — abre o visor da Unit CamS3. Veja a seção Câmera.
 
 Brilho, volume, vibração e eco são salvos na memória NVS do relógio (`Preferences`).
 
@@ -251,6 +268,7 @@ Nada disto deve ir para chat, README, PDF ou exportação: senhas de Wi-Fi, `DEV
 | --- | --- |
 | Redes Wi-Fi e token do relógio | `firmware/src/config_relay.h` (gitignore; não commitar) |
 | URL pública do relay | `RELAY_URL` no mesmo arquivo (esta instalação: `https://m5-voz-relay.vercel.app/api/voz`) |
+| Worker e token da câmera | `TOICAMERA_WORKER_URL` e `TOICAMERA_DEVICE_TOKEN` no mesmo `config_relay.h` |
 | Chaves dos provedores, KV, webhook da rotina | Variáveis de ambiente da Vercel (modelo em `relay/.env.example`) |
 
 O modelo seguro para uma instalação nova é `firmware/src/config_relay.example.h`.
