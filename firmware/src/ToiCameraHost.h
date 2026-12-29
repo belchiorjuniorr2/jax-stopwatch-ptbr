@@ -9,6 +9,8 @@ namespace ToiCameraHost {
   bool active();
   // Opens the finder. Returns false if a voice session is busy.
   bool open();
+  // One-shot from the Jax home screen: connect, capture, describe, then return.
+  bool snap();
   void close();
   // Consumes A/B while the camera UI is open.
   bool handleButtons(unsigned long now);

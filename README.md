@@ -68,7 +68,8 @@ O limiar de “segurar” nos botões A e B é **350 ms**. Segurar A e B juntos 
 | Clique curto em **A** | Só tenta repetir a última resposta se o PCM ainda estiver na memória. Depois do TTS em streaming o áudio é liberado, então **em geral não há replay** |
 | **A+B** segurados juntos | Abre os Ajustes; não começa gravação e não reinicia |
 | Clique curto em **A** com os Ajustes abertos | Fecha os Ajustes |
-| Botão de **energia** (topo) | Liga ou apaga a tela. Com a tela apagada, um clique no **B** também acorda. O A não acorda a tela neste aparelho |
+| Botão de **energia** (topo), clique curto | Liga ou apaga a tela. Com a tela apagada, um clique no **B** também acorda. O A não acorda a tela neste aparelho |
+| Botão de **energia**, segurar cerca de 1 s na tela inicial | Tira uma foto na hora e mostra a descrição. Não fala: o caminho de voz do Jax não recebe imagem |
 | Ajustes → Tela → **Desligar** | Apaga a tela (mesmo efeito do botão de energia) |
 
 Depois de 1 minuto sem uso a tela apaga (mesmo caminho do botão de energia). Em Ajustes → Tela dá para escolher 30 s, 1 min, 2 min ou nunca (padrão 1 min, gravado no NVS). Não apaga durante Escutando / Pensando / Respondendo nem enquanto um job do Grok Bot está pendente.
@@ -139,14 +140,16 @@ Regra gravada na instrução da rotina: dá para **consultar e preparar** o que 
 O relógio continua sendo o Jax em português e também tira foto com a **M5Stack Unit CamS3-5MP** já gravada com o firmware CamS3 do ToiCamera.
 
 1. Ligue a CamS3 no **Grove** da tampa (5 V). O LED da câmera deve acender.
-2. Abra **Ajustes** (A+B, ou segure a faixa do relógio) → **Câmera** → **B** para escolher.
-3. Na primeira vez o relógio cria a rede `ToiCamera` (`192.168.4.1`) e pareia a câmera sozinho. Se o visor não aparecer, **segure o botão azul**. Se o LED ficar aceso, tire e recoloque o Grove.
-4. No visor, o botão **amarelo** tira a foto. A descrição em português aparece na tela. O Worker da câmera não gera voz; o texto fica na tela.
-5. **Azul** volta ao visor e, de novo, sai da câmera para o Jax. **A+B** também sai da câmera.
+2. Na tela inicial do Jax, **segure o botão de energia** por cerca de 1 segundo e solte. O clique curto continua só ligando ou apagando a tela. Segurar **A** ou **B** continua sendo o push-to-talk.
+3. O atalho mostra `Conectando câmera`, `Tirando foto` e `Pensando`, depois a descrição. Se a câmera não aparecer em cerca de 15 s, mostra `Câmera não encontrada` e volta ao Jax, com a voz liberada de novo.
+4. O visor continua em **Ajustes** (A+B, ou segure a faixa do relógio) → **Câmera** → **B**.
+5. Na primeira vez, pelo menu, o relógio cria a rede `ToiCamera` (`192.168.4.1`) e pareia a câmera sozinho. Se o visor não aparecer, **segure o botão azul**. Se o LED ficar aceso, tire e recoloque o Grove. O atalho da tela inicial só encontra uma câmera já pareada.
+6. No visor, o botão **amarelo** tira a foto. A descrição em português aparece na tela. O Worker da câmera não gera voz, e o relay do Jax (`/api/voz`) só aceita áudio, então o texto fica na tela.
+7. **Azul** volta ao visor e, de novo, sai da câmera para o Jax. **A+B** também sai da câmera.
 
-Enquanto o visor está aberto, a voz do Jax fica pausada. A foto vai para o Worker em `TOICAMERA_WORKER_URL`, com `TOICAMERA_DEVICE_TOKEN` e idioma `pt`. Esses dois valores ficam em `firmware/src/config_relay.h`, junto com o Wi-Fi. O token da câmera é o do Worker ToiCamera, não a chave da OpenRouter.
+Enquanto a foto ou o visor estão em andamento, a voz do Jax fica pausada. A foto vai para o Worker em `TOICAMERA_WORKER_URL`, com `TOICAMERA_DEVICE_TOKEN` e idioma `pt`. Esses dois valores ficam em `firmware/src/config_relay.h`, junto com o Wi-Fi. O token da câmera é o do Worker ToiCamera, não a chave da OpenRouter.
 
-Para parear de novo: abra a câmera e segure o azul.
+Para parear de novo: abra a câmera pelo menu e segure o azul.
 
 ## Ajustes
 

@@ -10543,6 +10543,13 @@ void updateButtons(unsigned long now) {
   }
   // RelayVoice owns A/B on this device. Do not fall through to the legacy
   // mappings (A click toggled the menu, B click toggled the screen off).
+  // Power hold is unused by voice: from the home screen it takes a photo.
+  if (displayOn && !infoScreenVisible && !RelayVoice::busy() && M5.BtnPWR.wasHold()) {
+    Serial.println("[ui] phase=camera_snap reason=pwr_hold");
+    ToiCameraHost::snap();
+    lastUserActivityMs = millis();
+    return;
+  }
   if (M5.BtnPWR.wasClicked()) {
     setDisplayOn(!displayOn);
   }
@@ -10994,6 +11001,7 @@ void setup() {
   beginStreetPassBle();
   delay(120);
   RelayVoice::begin();
+  M5.BtnPWR.setHoldThresh(800);
 #else
   NetLink::begin();
 #endif
