@@ -193,12 +193,15 @@ static void drawBusy(const char* label, uint16_t color) {
   M5.Display.setTextDatum(top_left);
 }
 
+static void keepWifiSleepForBle();
+
 static bool reconnectHomeWifi() {
   if (WiFi.status() == WL_CONNECTED) return true;
   showStatus("Reconectando Wi-Fi...");
   for (size_t i = 0; i < kWifiCount; ++i) {
     if (kWifi[i].ssid == nullptr || kWifi[i].ssid[0] == '\0') continue;
     WiFi.begin(kWifi[i].ssid, kWifi[i].pass);
+    keepWifiSleepForBle();
     for (int n = 0; n < 24 && WiFi.status() != WL_CONNECTED; ++n) {
       delay(250);
       pump();
@@ -213,17 +216,28 @@ static bool reconnectHomeWifi() {
   return false;
 }
 
+// Jax keeps NimBLE up. ESP-IDF abort()s if Wi-Fi modem sleep is off while
+// Bluetooth is enabled: "Should enable WiFi modem sleep when both WiFi and
+// Bluetooth are enabled". Mode switches can drop the sleep setting, so every
+// camera radio change puts WIFI_PS_MIN_MODEM back. Do not deinit BLE here:
+// this firmware already reboots if NimBLE starts after STA is connected.
+static void keepWifiSleepForBle() {
+  WiFi.setSleep(true);
+}
+
 static void startSoftAp() {
   WiFi.mode(WIFI_AP_STA);
+  keepWifiSleepForBle();
   WiFi.softAP(TOI_AP_SSID, TOI_AP_PASS);
-  Serial.printf("[toi] softAP up ip=%s ch=%d\n",
+  keepWifiSleepForBle();
+  Serial.printf("[toi] softAP up ip=%s ch=%d sleep=on\n",
                 WiFi.softAPIP().toString().c_str(), WiFi.channel());
 }
 
 static void stopSoftAp() {
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
-  WiFi.setSleep(true);
+  keepWifiSleepForBle();
 }
 
 static uint8_t* readBody(HTTPClient& http, size_t maxLen, size_t& outLen) {
@@ -313,9 +327,11 @@ static bool pairCamera() {
   WiFi.disconnect(true);
   delay(300);
   WiFi.mode(WIFI_STA);
+  keepWifiSleepForBle();
   bool joined = false;
   for (int attempt = 0; attempt < 3 && !joined; ++attempt) {
     WiFi.begin("UnitCamS3-WiFi");
+    keepWifiSleepForBle();
     for (int i = 0; i < 24 && WiFi.status() != WL_CONNECTED; ++i) {
       delay(500);
       pump();
@@ -353,6 +369,7 @@ static bool pairCamera() {
   WiFi.disconnect(true);
 
   WiFi.mode(WIFI_AP_STA);
+  keepWifiSleepForBle();
   reconnectHomeWifi();
   startSoftAp();
   powerCycleCamera();
@@ -751,7 +768,8 @@ static void prepareRadio() {
   pauseStreetPassRadio("toicamera");
   delay(80);
   M5.Power.setExtOutput(true);
-  WiFi.setSleep(false);
+  // Keep modem sleep on. Disabling it while StreetPass BLE is initialized abort()s.
+  keepWifiSleepForBle();
   sessionOpen = true;
   discoveryDone = false;
   camOk = false;

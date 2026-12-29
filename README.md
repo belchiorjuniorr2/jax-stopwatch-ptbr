@@ -146,7 +146,7 @@ O relógio continua sendo o Jax em português e também tira foto com a **M5Stac
 5. Toque no botão redondo **Foto**, ou aperte o **amarelo**. A tela mostra `Tirando foto` e `Pensando`, depois a descrição. Texto longo rola com o dedo. O relay do Jax não recebe imagem, então a resposta fica na tela.
 6. **Deslize de novo** para voltar ao Jax. A voz volta nesse momento. **Azul** no resultado volta ao visor; no visor, sai para o Jax. **A+B** também sai.
 
-Enquanto a página da câmera está aberta, a voz do Jax fica pausada e o SoftAP da câmera fica ligado. Ao sair, o SoftAP desliga. A foto vai para o Worker em `TOICAMERA_WORKER_URL`, com `TOICAMERA_DEVICE_TOKEN` e idioma `pt`. Esses dois valores ficam em `firmware/src/config_relay.h`, junto com o Wi-Fi. O token da câmera é o do Worker ToiCamera, não a chave da OpenRouter.
+Enquanto a página da câmera está aberta, a voz do Jax fica pausada e o SoftAP da câmera fica ligado. Ao sair, o SoftAP desliga. O Wi-Fi continua com modem sleep ligado, porque o Bluetooth do Jax permanece ativo; sem isso o ESP32-S3 reinicia. A foto vai para o Worker em `TOICAMERA_WORKER_URL`, com `TOICAMERA_DEVICE_TOKEN` e idioma `pt`. Esses dois valores ficam em `firmware/src/config_relay.h`, junto com o Wi-Fi. O token da câmera é o do Worker ToiCamera, não a chave da OpenRouter.
 
 Para parear de novo: **Ajustes** → **Câmera** e segure o azul.
 
