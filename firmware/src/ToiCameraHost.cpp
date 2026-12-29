@@ -55,7 +55,7 @@ void resumeStreetPassRadio();
 namespace ToiCameraHost {
 namespace {
 
-enum class State : uint8_t { Off, Finder, Result, Error, Quick };
+enum class State : uint8_t { Off, Finder, Result, Error };
 
 struct WifiCred {
   const char* ssid;
@@ -106,8 +106,13 @@ static int resultTextHeight = 0;
 static int touchStartY = 0;
 static int touchLastY = 0;
 static bool touchDragging = false;
-static bool quickShot = false;
-static uint32_t quickReturnAt = 0;
+static bool pageTouchTracking = false;
+static int32_t pageTouchStartX = 0;
+static int32_t pageTouchStartY = 0;
+static bool pageSwipeDone = false;
+static constexpr int kFotoCx = 233;
+static constexpr int kFotoCy = 392;
+static constexpr int kFotoR = 34;
 
 static WiFiClientSecure analyzeClient;
 static HTTPClient analyzeHttp;
@@ -148,16 +153,19 @@ static void drawFinderChrome() {
   M5.Display.setTextSize(1);
   M5.Display.setTextDatum(middle_center);
   M5.Display.setTextColor(TFT_YELLOW, TFT_BLACK);
-  M5.Display.drawString("Amarelo: tirar foto", M5.Display.width() / 2, 28);
+  M5.Display.fillCircle(kFotoCx, kFotoCy, kFotoR, TFT_WHITE);
+  M5.Display.drawCircle(kFotoCx, kFotoCy, kFotoR, TFT_YELLOW);
+  M5.Display.setTextColor(TFT_BLACK, TFT_WHITE);
+  M5.Display.drawString("Foto", kFotoCx, kFotoCy);
   M5.Display.setTextColor(TFT_DARKGREY, TFT_BLACK);
-  M5.Display.drawString("Azul: voltar   segure o azul: parear", M5.Display.width() / 2, 438);
+  M5.Display.drawString("Deslize para voltar   Amarelo: foto", M5.Display.width() / 2, 28);
   if (WiFi.status() != WL_CONNECTED) {
     M5.Display.setTextColor(TFT_ORANGE, TFT_BLACK);
-    M5.Display.drawString("Sem internet (sem IA)", M5.Display.width() / 2, 400);
+    M5.Display.drawString("Sem internet (sem IA)", M5.Display.width() / 2, 348);
   }
   if (!camOk) {
     M5.Display.setTextColor(TFT_ORANGE, TFT_BLACK);
-    M5.Display.drawString("Sem câmera: segure o azul", M5.Display.width() / 2, 418);
+    M5.Display.drawString("Câmera não encontrada", M5.Display.width() / 2, 366);
   }
   M5.Display.setTextDatum(top_left);
 }
@@ -639,8 +647,7 @@ static void drawResult(bool full) {
     M5.Display.setTextSize(1);
     M5.Display.setTextDatum(middle_center);
     M5.Display.setTextColor(TFT_DARKGREY, TFT_BLACK);
-    M5.Display.drawString(quickShot ? "Voltando ao Jax..." : "Amarelo: outra foto   Azul: visor",
-                          M5.Display.width() / 2, 424);
+    M5.Display.drawString("Amarelo: outra foto   Azul: visor", M5.Display.width() / 2, 424);
     M5.Display.setTextDatum(top_left);
   }
   if (!resultCanvasReady) return;
@@ -766,59 +773,23 @@ static bool waitForCamera(uint32_t timeoutMs) {
   return false;
 }
 
-static void showQuickMessage(const char* msg, uint16_t color) {
-  showStatus(msg, color);
-  const uint32_t until = millis() + 2200;
-  while (millis() < until) {
-    delay(20);
-    pump();
-  }
-}
-
-static void runQuickShot() {
-  quickShot = true;
-  state = State::Quick;
-  showStatus("Conectando câmera");
-  if (!waitForCamera(15000)) {
-    showQuickMessage("Câmera não encontrada", TFT_RED);
-    close();
-    return;
-  }
-  camOk = true;
-  configureCamera();
-
-  showStatus("Tirando foto");
-  M5.Speaker.tone(1500, 22);
-  delay(24);
-  M5.Speaker.tone(880, 42);
-  if (!captureFromCam(false)) {
-    showQuickMessage(lastError.length() ? lastError.c_str() : "Câmera indisponível", TFT_RED);
-    close();
-    return;
-  }
-  drawPhoto();
-
-  showStatus("Pensando");
-  if (!analyzePhoto()) {
-    showQuickMessage(lastError.length() ? lastError.c_str() : "Falha na análise", TFT_RED);
-    close();
-    return;
-  }
-  buildResultCanvas();
-  drawResult(true);
-  state = State::Quick;
-  flushButtons();
-  quickReturnAt = millis() + 12000;
-}
-
-static void enterFinder() {
+static void enterFinder(bool pairIfMissing) {
   state = State::Finder;
   if (!discoveryDone) {
     discoveryDone = true;
-    showStatus("Buscando câmera...");
-    camOk = cameraReachable();
-    if (!camOk) camOk = pairCamera();
-    if (camOk) configureCamera();
+    showStatus("Conectando câmera");
+    if (pairIfMissing) {
+      camOk = cameraReachable();
+      if (!camOk) camOk = pairCamera();
+    } else {
+      camOk = waitForCamera(15000);
+    }
+    if (camOk) {
+      configureCamera();
+    } else if (!pairIfMissing) {
+      showStatus("Câmera não encontrada", TFT_RED);
+      delay(1600);
+    }
   }
   showFinderIdle();
 }
@@ -839,7 +810,7 @@ static void runCaptureCycle() {
   delay(24);
   M5.Speaker.tone(880, 42);
 
-  drawBusy("Conectando à câmera", TFT_YELLOW);
+  showStatus("Tirando foto", TFT_YELLOW);
   if (!captureFromCam(true)) {
     enterError(lastError.length() ? lastError : String("Câmera indisponível"));
     return;
@@ -847,7 +818,7 @@ static void runCaptureCycle() {
   drawPhoto();
 
   state = State::Result;
-  drawBusy("IA analisando...", TFT_CYAN);
+  showStatus("Pensando", TFT_CYAN);
   if (!analyzePhoto()) {
     enterError(lastError.length() ? lastError : String("Falha na análise"));
     return;
@@ -882,26 +853,15 @@ static void freeSessionBuffers() {
 
 bool active() { return sessionOpen; }
 
-bool open() {
+bool open(bool pairIfMissing) {
   if (sessionOpen) return true;
   if (RelayVoice::busy()) return false;
 
-  quickShot = false;
   prepareRadio();
-  enterFinder();
+  enterFinder(pairIfMissing);
   noteUserActivity(millis());
-  Serial.printf("[toi] open psram=%u heap=%u\n",
+  Serial.printf("[toi] open pair=%d psram=%u heap=%u\n", pairIfMissing ? 1 : 0,
                 (unsigned)ESP.getFreePsram(), (unsigned)ESP.getFreeHeap());
-  return true;
-}
-
-bool snap() {
-  if (sessionOpen) return true;
-  if (RelayVoice::busy()) return false;
-  prepareRadio();
-  noteUserActivity(millis());
-  Serial.println("[toi] quick shot");
-  runQuickShot();
   return true;
 }
 
@@ -912,8 +872,8 @@ void close() {
   sessionOpen = false;
   state = State::Off;
   discoveryDone = false;
-  quickShot = false;
-  quickReturnAt = 0;
+  pageTouchTracking = false;
+  pageSwipeDone = false;
   audioController.setInteractionMicBlocked(false, "toicamera");
   resumeStreetPassRadio();
   faceController.setEnabled(displayOn && !infoScreenVisible);
@@ -930,16 +890,6 @@ bool handleButtons(unsigned long now) {
   if (both) {
     close();
     flushButtons();
-    return true;
-  }
-
-  if (quickShot) {
-    if (state == State::Quick && quickReturnAt != 0 &&
-        (M5.BtnA.wasClicked() || M5.BtnB.wasClicked() || M5.BtnPWR.wasClicked() ||
-         M5.BtnA.wasPressed() || M5.BtnB.wasPressed())) {
-      close();
-      flushButtons();
-    }
     return true;
   }
 
@@ -966,7 +916,7 @@ bool handleButtons(unsigned long now) {
       return true;
     }
     if (M5.BtnB.wasClicked() || M5.BtnB.wasSingleClicked()) {
-      enterFinder();
+      enterFinder(false);
       flushButtons();
       return true;
     }
@@ -977,7 +927,7 @@ bool handleButtons(unsigned long now) {
       return true;
     }
     if (M5.BtnB.wasClicked() || M5.BtnB.wasSingleClicked()) {
-      enterFinder();
+      enterFinder(false);
       flushButtons();
       return true;
     }
@@ -993,28 +943,52 @@ bool handleButtons(unsigned long now) {
   return true;
 }
 
+static bool fotoHit(int32_t x, int32_t y) {
+  const int32_t dx = x - kFotoCx;
+  const int32_t dy = y - kFotoCy;
+  return dx * dx + dy * dy <= kFotoR * kFotoR;
+}
+
 bool handleTouch() {
   if (!sessionOpen) return false;
-  if (quickShot) {
-    const auto touch = M5.Touch.getDetail();
-    if (state == State::Quick && quickReturnAt != 0 && touch.wasClicked()) {
-      close();
-    } else if (state == State::Quick && quickReturnAt != 0) {
-      if (touch.wasPressed()) {
-        touchStartY = touch.y;
-        touchLastY = touch.y;
+  const auto touch = M5.Touch.getDetail();
+
+  if (touch.isPressed()) {
+    if (!pageTouchTracking) {
+      pageTouchTracking = true;
+      pageTouchStartX = touch.x;
+      pageTouchStartY = touch.y;
+      pageSwipeDone = false;
+      touchStartY = touch.y;
+      touchLastY = touch.y;
+      touchDragging = false;
+    }
+    const int32_t dx = touch.x - pageTouchStartX;
+    const int32_t dy = touch.y - pageTouchStartY;
+    if (!pageSwipeDone && abs(dx) >= 90 && abs(dx) > 2 * abs(dy)) {
+      pageSwipeDone = true;
+      if (state == State::Finder || state == State::Error) {
+        close();
+        return true;
       }
-      if (touch.isPressed() && abs(touch.y - touchStartY) > 8) {
-        resultScrollY += touchLastY - touch.y;
-        touchLastY = touch.y;
-        drawResult(false);
-        quickReturnAt = millis() + 12000;
+      if (state == State::Result) {
+        enterFinder(false);
+        return true;
       }
     }
+  }
+
+  if (state == State::Finder && touch.wasClicked() && !pageSwipeDone &&
+      fotoHit(touch.x, touch.y)) {
+    runCaptureCycle();
+    flushButtons();
+    pageTouchTracking = false;
     return true;
   }
-  if (state != State::Result) return false;
-  const auto touch = M5.Touch.getDetail();
+
+  if (touch.wasReleased()) pageTouchTracking = false;
+
+  if (state != State::Result) return true;
   if (touch.wasPressed()) {
     touchStartY = touch.y;
     touchLastY = touch.y;
@@ -1039,12 +1013,6 @@ void update(unsigned long now) {
     return;
   }
   noteUserActivity(now);
-  if (quickShot) {
-    if (state == State::Quick && quickReturnAt != 0 && (int32_t)(now - quickReturnAt) >= 0) {
-      close();
-    }
-    return;
-  }
   if (state != State::Finder) return;
 
   if (camOk) {
@@ -1065,8 +1033,7 @@ void update(unsigned long now) {
 
 namespace ToiCameraHost {
 bool active() { return false; }
-bool open() { return false; }
-bool snap() { return false; }
+bool open(bool) { return false; }
 void close() {}
 bool handleButtons(unsigned long) { return false; }
 bool handleTouch() { return false; }
